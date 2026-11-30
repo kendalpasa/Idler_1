@@ -718,11 +718,11 @@ function gameLoop(timestamp) {
 let loadedCount = 0;
 const totalAssets = Object.keys(assets).length;
 
-function onAssetLoad() {
+function checkAllAssetsDone() {
   loadedCount++;
   if (loadedCount === totalAssets) {
-    player.baseWidth = assets.character.naturalWidth;
-    player.baseHeight = assets.character.naturalHeight;
+    player.baseWidth = assets.character.naturalWidth || 16;
+    player.baseHeight = assets.character.naturalHeight || 16;
 
     resizeCanvas();
     generateFieldCoins();
@@ -740,6 +740,14 @@ function onAssetLoad() {
     });
   }
 }
+
+Object.entries(assets).forEach(([key, img]) => {
+  img.onload = checkAllAssetsDone;
+  img.onerror = () => {
+    console.error(`Görsel yüklenemedi (${key}): ${img.src}`);
+    checkAllAssetsDone();
+  };
+});
 
 assets.floor.onload = onAssetLoad;
 assets.character.onload = onAssetLoad;
