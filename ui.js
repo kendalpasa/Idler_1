@@ -12,7 +12,7 @@ const SKILL_ICONS = {
     <rect x="4" y="6" width="8" height="2" fill="#ffd541"/>
     <rect x="7" y="5" width="2" height="4" fill="#ffffff"/>
   </svg>`,
-  wheelbarrow: `<img src="../Assets/wheelbarrow.png" alt="Wheelbarrow" />`,
+  wheelbarrow: `<img src="Assets/wheelbarrow.png" alt="Wheelbarrow" />`,
   speed: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
     <rect x="5" y="3" width="4" height="6" fill="#58a6ff"/>
     <rect x="4" y="9" width="8" height="4" fill="#1f6feb"/>

@@ -13,14 +13,14 @@ const assets = {
   wheelbarrow: new Image(),
 };
 
-assets.floor.src = "../Assets/floor.png";
-assets.character.src = "../Assets/character.png";
-assets.coin1.src = "../Assets/coin1.png";
-assets.coin2.src = "../Assets/coin2.png";
-assets.coin3.src = "../Assets/coin3.png";
-assets.shop_maid.src = "../Assets/shop_maid.png";
-assets.shop_table.src = "../Assets/shop_table.png";
-assets.wheelbarrow.src = "../Assets/wheelbarrow.png";
+assets.floor.src = "Assets/floor.png";
+assets.character.src = "Assets/character.png";
+assets.coin1.src = "Assets/coin1.png";
+assets.coin2.src = "Assets/coin2.png";
+assets.coin3.src = "Assets/coin3.png";
+assets.shop_maid.src = "Assets/shop_maid.png";
+assets.shop_table.src = "Assets/shop_table.png";
+assets.wheelbarrow.src = "Assets/wheelbarrow.png";
 
 // Game State
 const gameState = {
