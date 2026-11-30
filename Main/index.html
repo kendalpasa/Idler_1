@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Idler 1 - Top-Down Web</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="hud">
+    <div class="hud-box">
+      <span class="label">GOLD:</span>
+      <span id="moneyText" class="value gold">0</span>
+    </div>
+    <div class="hud-box">
+      <span class="label">BAG:</span>
+      <span id="cargoText" class="value">0 / 5</span>
+    </div>
+  </div>
+
+  <!-- Bottom Controls Hint -->
+  <div id="controlsHint">
+    [WASD] Move &nbsp;|&nbsp; [E] Gather / Upgrade &nbsp;|&nbsp; [P] Dev Console &nbsp;|&nbsp; [ESC] Pause
+  </div>
+
+  <!-- Skill Tree Upgrade Modal (Opens with E) -->
+  <div id="upgradeModal" class="modal hidden">
+    <div class="modal-content tree-modal">
+      <div class="modal-header">
+        <h2>SKILL TREE</h2>
+        <div class="modal-gold-badge">GOLD: <span id="modalMoneyText" class="gold">0</span></div>
+        <button id="closeUpgradeBtn" class="close-btn">X</button>
+      </div>
+
+      <!-- Hover Description Box (Top Rectangle) -->
+      <div id="skillTooltipBox" class="skill-info-box">
+        <div class="info-top-row">
+          <h3 id="infoTitle">HOVER OVER A SKILL</h3>
+          <span id="infoLevel" class="info-level-badge">LV. - / -</span>
+        </div>
+        <p id="infoDesc">Move your cursor over any square icon below to inspect its bonus, requirement, and upgrade cost.</p>
+        <div class="info-bottom-row">
+          <span id="infoStatus" class="info-status">Click a square node to upgrade</span>
+          <span id="infoCost" class="info-cost"></span>
+        </div>
+      </div>
+
+      <!-- Skill Tree Grid & Dashed Connectors -->
+      <div id="skillTreeBoard" class="skill-tree-board">
+        <!-- Populated by ui.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal (Opens with ESC) -->
+  <div id="pauseModal" class="modal hidden">
+    <div class="modal-content pause-box">
+      <h2>GAME PAUSED</h2>
+      <p>Press ESC or click the button below to resume.</p>
+      <button id="resumeBtn" class="action-btn">RESUME</button>
+    </div>
+  </div>
+
+  <!-- Developer Console Modal (Opens with P) -->
+  <div id="devModal" class="modal hidden">
+    <div class="modal-content dev-box">
+      <div class="modal-header">
+        <h2>DEV CONSOLE [P]</h2>
+        <button id="closeDevBtn" class="close-btn">X</button>
+      </div>
+
+      <div class="dev-grid">
+        <label class="dev-row">
+          <span>Gold:</span>
+          <input type="number" id="devMoney" step="10" />
+        </label>
+        <label class="dev-row">
+          <span>Move Speed (px/s):</span>
+          <input type="number" id="devSpeed" step="10" />
+        </label>
+        <label class="dev-row">
+          <span>Bag Capacity:</span>
+          <input type="number" id="devCapacity" min="1" step="1" />
+        </label>
+        <label class="dev-row">
+          <span>Gather Power:</span>
+          <input type="number" id="devGather" min="1" step="1" />
+        </label>
+        <label class="dev-row">
+          <span>Sell Multiplier (x):</span>
+          <input type="number" id="devMultiplier" min="0.1" step="0.25" />
+        </label>
+      </div>
+
+      <div class="dev-actions">
+        <button id="devApplyBtn" class="action-btn">APPLY VALUES</button>
+        <button id="devAddGoldBtn" class="dev-sub-btn">+1,000 Gold</button>
+        <button id="devFillBagBtn" class="dev-sub-btn">Fill Bag (Max Tier)</button>
+        <button id="devClearBagBtn" class="dev-sub-btn">Empty Bag</button>
+      </div>
+
+      <div class="dev-teleports">
+        <span>Teleport:</span>
+        <button class="dev-tp-btn" data-x="240">Base</button>
+        <button class="dev-tp-btn" data-x="650">Field I</button>
+        <button class="dev-tp-btn" data-x="1700">Field II</button>
+        <button class="dev-tp-btn" data-x="2750">Field III</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="ui.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
