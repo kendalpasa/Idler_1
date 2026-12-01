@@ -4,6 +4,15 @@ const ctx = canvas.getContext("2d");
 // Assets
 const assets = {
   floor: new Image(),
+  mainroom_walls: new Image(),
+  courtyard_floor1: new Image(),
+  courtyard_floor2: new Image(),
+  courtyard_wall1: new Image(),
+  courtyard_wall2: new Image(),
+  courtyard_wall3: new Image(),
+  courtyard_wall4: new Image(),
+  door1: new Image(),
+  door1_open: new Image(),
   character: new Image(),
   coin1: new Image(),
   coin2: new Image(),
@@ -14,6 +23,15 @@ const assets = {
 };
 
 assets.floor.src = "Assets/floor.png";
+assets.mainroom_walls.src = "Assets/mainroom_walls.png";
+assets.courtyard_floor1.src = "Assets/courtyard_floor1.png";
+assets.courtyard_floor2.src = "Assets/courtyard_floor2.png";
+assets.courtyard_wall1.src = "Assets/courtyard_wall1.png";
+assets.courtyard_wall2.src = "Assets/courtyard_wall2.png";
+assets.courtyard_wall3.src = "Assets/courtyard_wall3.png";
+assets.courtyard_wall4.src = "Assets/courtyard_wall4.png";
+assets.door1.src = "Assets/door1.png";
+assets.door1_open.src = "Assets/door1_open.png";
 assets.character.src = "Assets/character.png";
 assets.coin1.src = "Assets/coin1.png";
 assets.coin2.src = "Assets/coin2.png";
@@ -31,7 +49,9 @@ const gameState = {
   valueMultiplier: GAME_CONFIG.startingMultiplier,
   gatherPower: GAME_CONFIG.startingGatherPower,
   roomBounds: { ...GAME_CONFIG.initialBounds },
+  currentRoom: "mainHall", // "mainHall" | "courtyard"
   hasWheelbarrow: false,
+  courtyardUnlocked: false,
   isPaused: false,
   isUpgradeOpen: false,
   isDevOpen: false,
@@ -61,12 +81,10 @@ const wheelbarrow = {
 };
 
 function spawnWheelbarrowNearPlayer() {
-  if (!wheelbarrow.initialized) {
-    wheelbarrow.x = player.x - GAME_CONFIG.wheelbarrow.followDistance;
-    wheelbarrow.y = player.y;
-    wheelbarrow.facingLeft = player.facingLeft;
-    wheelbarrow.initialized = true;
-  }
+  wheelbarrow.x = player.x - GAME_CONFIG.wheelbarrow.followDistance;
+  wheelbarrow.y = player.y;
+  wheelbarrow.facingLeft = player.facingLeft;
+  wheelbarrow.initialized = true;
 }
 
 // 2D Camera
@@ -84,6 +102,12 @@ const keys = {};
 
 function clearHeldKeys() {
   Object.keys(keys).forEach((k) => (keys[k] = false));
+}
+
+// Deterministic pseudo-random helper for consistent tile & wall variation
+function seededTileRandom(col, row, salt = 0) {
+  const n = Math.sin(col * 127.1 + row * 311.7 + salt * 74.7) * 43758.5453123;
+  return n - Math.floor(n);
 }
 
 // --- SCATTERED COIN GENERATION ---
@@ -137,6 +161,78 @@ function generateFieldCoins() {
   });
 }
 
+// --- COURTYARD GATE & ROOM TRANSITIONS ---
+function getCourtyardDoorRect() {
+  const gate = GAME_CONFIG.courtyardGate;
+  const northFloorY = GAME_CONFIG.initialBounds.minY;
+  const offsetY = gate.offsetY || 0;
+  return {
+    x: gate.x,
+    y: northFloorY - gate.height + offsetY,
+    width: gate.width,
+    height: gate.height,
+  };
+}
+
+function getCourtyardInteractRect() {
+  const gate = GAME_CONFIG.courtyardGate;
+  const northFloorY = GAME_CONFIG.initialBounds.minY;
+  return {
+    x: gate.x - gate.interactPaddingX,
+    y: northFloorY,
+    width: gate.width + gate.interactPaddingX * 2,
+    height: gate.interactDepth,
+  };
+}
+
+function enterCourtyard() {
+  const exitZone = GAME_CONFIG.courtyard.exitZone;
+  gameState.currentRoom = "courtyard";
+  floatingTexts = [];
+  player.x = exitZone.x + exitZone.width / 2 - player.width / 2;
+  player.y = exitZone.y - player.height - 16;
+  clampPlayerToBounds();
+  if (gameState.hasWheelbarrow) {
+    spawnWheelbarrowNearPlayer();
+  }
+  snapCameraToPlayer();
+}
+
+function exitCourtyardToMainHall() {
+  const gate = GAME_CONFIG.courtyardGate;
+  gameState.currentRoom = "mainHall";
+  floatingTexts = [];
+  player.x = gate.x + gate.width / 2 - player.width / 2;
+  player.y = GAME_CONFIG.initialBounds.minY + 24;
+  clampPlayerToBounds();
+  if (gameState.hasWheelbarrow) {
+    spawnWheelbarrowNearPlayer();
+  }
+  snapCameraToPlayer();
+}
+
+function tryUnlockCourtyardGate() {
+  if (gameState.courtyardUnlocked) return;
+
+  const cost = GAME_CONFIG.courtyardGate.cost;
+  const door = getCourtyardDoorRect();
+  const centerX = door.x + door.width / 2;
+
+  if (gameState.money >= cost) {
+    gameState.money -= cost;
+    gameState.courtyardUnlocked = true;
+    addFloatingText(centerX, door.y + 10, "COURTYARD UNLOCKED!", "#56d364");
+    updateHUD();
+  } else {
+    addFloatingText(
+      centerX,
+      door.y + 10,
+      `NEED ${cost.toLocaleString()} GOLD!`,
+      "#ff7b7b"
+    );
+  }
+}
+
 // --- INPUT HANDLING ---
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") {
@@ -173,8 +269,24 @@ window.addEventListener("keydown", (e) => {
   if (key === "e" && !gameState.isPaused && !gameState.isDevOpen) {
     if (gameState.isUpgradeOpen) {
       toggleUpgradeModal(false);
-    } else if (isPlayerInRect(zones.upgradeArea)) {
+      return;
+    }
+
+    if (gameState.currentRoom === "courtyard") {
+      if (isPlayerInRect(GAME_CONFIG.courtyard.exitZone)) {
+        exitCourtyardToMainHall();
+      }
+      return;
+    }
+
+    if (isPlayerInRect(zones.upgradeArea)) {
       toggleUpgradeModal(true);
+    } else if (isPlayerInRect(getCourtyardInteractRect())) {
+      if (!gameState.courtyardUnlocked) {
+        tryUnlockCourtyardGate();
+      } else {
+        enterCourtyard();
+      }
     } else {
       const currentField = getPlayerGoldField();
       if (currentField) {
@@ -201,6 +313,13 @@ function resizeCanvas() {
 
 window.addEventListener("resize", resizeCanvas);
 
+function getActiveRoomBounds() {
+  if (gameState.currentRoom === "courtyard") {
+    return GAME_CONFIG.courtyard.bounds;
+  }
+  return gameState.roomBounds;
+}
+
 function getShopPillarBounds() {
   const pillarMaxX = GAME_CONFIG.initialBounds.minX;
   const pillarMinX = pillarMaxX - GAME_CONFIG.shop.wallWidth;
@@ -213,12 +332,14 @@ function getShopPillarBounds() {
 }
 
 function clampPlayerToBounds() {
-  const b = gameState.roomBounds;
-  const pillar = getShopPillarBounds();
+  const b = getActiveRoomBounds();
 
-  // Clamp to outer room walls
   player.x = Math.max(b.minX, Math.min(player.x, b.maxX - player.width));
   player.y = Math.max(b.minY, Math.min(player.y, b.maxY - player.height));
+
+  if (gameState.currentRoom !== "mainHall") return;
+
+  const pillar = getShopPillarBounds();
 
   // Keep the 1:1 square wall behind the shop solid when expanded
   if (b.minX < pillar.maxX) {
@@ -252,30 +373,32 @@ function clampPlayerToBounds() {
   }
 }
 
+function getMainRoomWallSize() {
+  return {
+    width: GAME_CONFIG.mainRoomWallWidth || 16 * GAME_CONFIG.pixelScale,
+    height: GAME_CONFIG.mainRoomWallHeight || 32 * GAME_CONFIG.pixelScale,
+  };
+}
+
 function getTargetCameraPosition() {
-  const b = gameState.roomBounds;
-  const wallPeek = 120;
+  const b = getActiveRoomBounds();
+  const sidePeek = 120;
+  const bottomPeek = 120;
 
   const rawTargetX = player.x + player.width / 2 - canvas.width / 2;
   const rawTargetY = player.y + player.height / 2 - canvas.height / 2;
 
-  const roomW = b.maxX - b.minX + wallPeek * 2;
-  const roomH = b.maxY - b.minY + wallPeek * 2;
-
+  const roomW = b.maxX - b.minX + sidePeek * 2;
   let targetX;
-  let targetY;
 
   if (roomW <= canvas.width) {
     targetX = (b.minX + b.maxX) / 2 - canvas.width / 2;
   } else {
-    targetX = Math.max(b.minX - wallPeek, Math.min(rawTargetX, b.maxX + wallPeek - canvas.width));
+    targetX = Math.max(b.minX - sidePeek, Math.min(rawTargetX, b.maxX + sidePeek - canvas.width));
   }
 
-  if (roomH <= canvas.height) {
-    targetY = (b.minY + b.maxY) / 2 - canvas.height / 2;
-  } else {
-    targetY = Math.max(b.minY - wallPeek, Math.min(rawTargetY, b.maxY + wallPeek - canvas.height));
-  }
+  // Keep following player upward freely without stopping at the north border
+  const targetY = Math.min(rawTargetY, b.maxY + bottomPeek - canvas.height);
 
   return { x: targetX, y: targetY };
 }
@@ -298,6 +421,8 @@ function isPlayerInRect(rect) {
 }
 
 function getPlayerGoldField() {
+  if (gameState.currentRoom !== "mainHall") return null;
+
   const pCenterX = player.x + player.width / 2;
   const pCenterY = player.y + player.height / 2;
 
@@ -305,9 +430,11 @@ function getPlayerGoldField() {
     return null;
   }
 
-  return GAME_CONFIG.goldTiers.find(
-    (tier) => pCenterX >= tier.minX && pCenterX <= tier.maxX
-  ) || null;
+  return (
+    GAME_CONFIG.goldTiers.find(
+      (tier) => pCenterX >= tier.minX && pCenterX <= tier.maxX
+    ) || null
+  );
 }
 
 function addFloatingText(x, y, text, color = "#ffd541") {
@@ -346,6 +473,7 @@ function gatherGoldFromField(tier, amount) {
 }
 
 function handleSelling() {
+  if (gameState.currentRoom !== "mainHall") return;
   if (gameState.cargo.length === 0) return;
 
   if (isPlayerInRect(zones.sellArea)) {
@@ -434,7 +562,207 @@ function update(dt) {
 }
 
 // --- RENDER FUNCTIONS ---
+function drawMainRoomNorthWall() {
+  if (!assets.mainroom_walls.complete || assets.mainroom_walls.naturalWidth === 0) return;
+
+  const b = gameState.roomBounds;
+  const wallSize = getMainRoomWallSize();
+  const wallWorldY = b.minY - wallSize.height;
+  const wallScreenY = Math.round(wallWorldY - camera.y);
+
+  if (wallScreenY + wallSize.height < 0 || wallScreenY > canvas.height) return;
+
+  const roomSX = Math.round(b.minX - camera.x);
+  const roomSW = b.maxX - b.minX;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(roomSX, wallScreenY, roomSW, wallSize.height);
+  ctx.clip();
+
+  const visibleMinX = Math.max(b.minX, camera.x);
+  const visibleMaxX = Math.min(b.maxX, camera.x + canvas.width);
+
+  const startCol = Math.floor((visibleMinX - b.minX) / wallSize.width);
+  const endCol = Math.ceil((visibleMaxX - b.minX) / wallSize.width);
+
+  for (let col = startCol; col <= endCol; col++) {
+    const tileWorldX = b.minX + col * wallSize.width;
+    ctx.drawImage(
+      assets.mainroom_walls,
+      Math.round(tileWorldX - camera.x),
+      wallScreenY,
+      wallSize.width,
+      wallSize.height
+    );
+  }
+
+  ctx.restore();
+}
+
+function drawCourtyardDoor() {
+  const doorImg = gameState.courtyardUnlocked ? assets.door1_open : assets.door1;
+  if (!doorImg.complete || doorImg.naturalWidth === 0) return;
+
+  const door = getCourtyardDoorRect();
+  const interactRect = getCourtyardInteractRect();
+  const nearDoor = isPlayerInRect(interactRect);
+
+  const sx = Math.round(door.x - camera.x);
+  const sy = Math.round(door.y - camera.y);
+
+  if (sx + door.width < 0 || sx > canvas.width || sy + door.height < 0 || sy > canvas.height) {
+    return;
+  }
+
+  // Subtle floor interaction pad in front of the door
+  const padSX = Math.round(interactRect.x - camera.x);
+  const padSY = Math.round(interactRect.y - camera.y);
+
+  ctx.save();
+  ctx.fillStyle = nearDoor ? "rgba(255, 213, 65, 0.25)" : "rgba(255, 255, 255, 0.07)";
+  ctx.fillRect(padSX, padSY, interactRect.width, interactRect.height);
+
+  ctx.strokeStyle = nearDoor ? "#ffd541" : "rgba(255, 255, 255, 0.22)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.strokeRect(padSX, padSY, interactRect.width, interactRect.height);
+  ctx.restore();
+
+  // Draw door1.png or door1_open.png on the north wall
+  ctx.drawImage(doorImg, sx, sy, door.width, door.height);
+
+  // Label & [E] prompt with clean vertical spacing so lines never overlap
+  ctx.save();
+  ctx.textAlign = "center";
+  const centerX = sx + door.width / 2;
+
+  if (!gameState.courtyardUnlocked) {
+    const cost = GAME_CONFIG.courtyardGate.cost;
+    const canAfford = gameState.money >= cost;
+
+    ctx.font = `bold 15px "${GAME_CONFIG.uiFontFamily}", monospace`;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(GAME_CONFIG.courtyardGate.label, centerX, sy - 34);
+
+    ctx.font = `bold 15px "${GAME_CONFIG.uiFontFamily}", monospace`;
+    ctx.fillStyle = nearDoor ? (canAfford ? "#56d364" : "#ffd541") : "#cbd5e1";
+    ctx.fillText(`[E] ${cost.toLocaleString()} GOLD`, centerX, sy - 10);
+  } else {
+    ctx.font = `bold 15px "${GAME_CONFIG.uiFontFamily}", monospace`;
+    ctx.fillStyle = nearDoor ? "#56d364" : "#cbd5e1";
+    ctx.fillText(nearDoor ? "[E] ENTER COURTYARD" : "COURTYARD", centerX, sy - 12);
+  }
+  ctx.restore();
+}
+
+function drawCourtyardRoom() {
+  const cfg = GAME_CONFIG.courtyard;
+  const b = cfg.bounds;
+
+  ctx.fillStyle = "#0d0f14";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const tileW = GAME_CONFIG.baseTileSize * GAME_CONFIG.pixelScale;
+  const tileH = GAME_CONFIG.baseTileSize * GAME_CONFIG.pixelScale;
+
+  const roomSX = Math.round(b.minX - camera.x);
+  const roomSY = Math.round(b.minY - camera.y);
+  const roomSW = b.maxX - b.minX;
+  const roomSH = b.maxY - b.minY;
+
+  // 1. Floor tiles: 90% courtyard_floor1, 10% courtyard_floor2
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(roomSX, roomSY, roomSW, roomSH);
+  ctx.clip();
+
+  const cols = Math.ceil(roomSW / tileW);
+  const rows = Math.ceil(roomSH / tileH);
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const r = seededTileRandom(col, row, 11);
+      const floorImg = r < cfg.floor1Weight ? assets.courtyard_floor1 : assets.courtyard_floor2;
+      if (!floorImg.complete || floorImg.naturalWidth === 0) continue;
+
+      ctx.drawImage(
+        floorImg,
+        Math.round(b.minX + col * tileW - camera.x),
+        Math.round(b.minY + row * tileH - camera.y),
+        tileW,
+        tileH
+      );
+    }
+  }
+  ctx.restore();
+
+  // 2. North wall only (16x48 -> 64x192px): 70% wall4, 10% wall1, 10% wall2, 10% wall3
+  const wallW = cfg.wallWidth;
+  const wallH = cfg.wallHeight;
+  const wallScreenY = Math.round(b.minY - wallH - camera.y);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(roomSX, wallScreenY, roomSW, wallH);
+  ctx.clip();
+
+  const wallCols = Math.ceil(roomSW / wallW);
+  const otherWeight = (1 - cfg.wall4Weight) / 3;
+
+  for (let col = 0; col < wallCols; col++) {
+    const r = seededTileRandom(col, 0, 29);
+    let wallImg = assets.courtyard_wall4;
+
+    if (r >= cfg.wall4Weight) {
+      const rem = r - cfg.wall4Weight;
+      if (rem < otherWeight) {
+        wallImg = assets.courtyard_wall1;
+      } else if (rem < otherWeight * 2) {
+        wallImg = assets.courtyard_wall2;
+      } else {
+        wallImg = assets.courtyard_wall3;
+      }
+    }
+
+    if (!wallImg.complete || wallImg.naturalWidth === 0) continue;
+
+    ctx.drawImage(
+      wallImg,
+      Math.round(b.minX + col * wallW - camera.x),
+      wallScreenY,
+      wallW,
+      wallH
+    );
+  }
+  ctx.restore();
+
+  // 3. Left, bottom, and right borders (no horizontal line between floor and north wall)
+  const wallTopSY = Math.round(b.minY - wallH - camera.y);
+  ctx.strokeStyle = "#4a5162";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(roomSX, wallTopSY);
+  ctx.lineTo(roomSX, roomSY + roomSH);
+  ctx.lineTo(roomSX + roomSW, roomSY + roomSH);
+  ctx.lineTo(roomSX + roomSW, wallTopSY);
+  ctx.stroke();
+
+  // 4. Return exit zone to Main Hall
+  const nearExit = isPlayerInRect(cfg.exitZone);
+  drawZoneBox(
+    cfg.exitZone,
+    nearExit ? "rgba(255, 213, 65, 0.35)" : "rgba(56, 139, 253, 0.25)",
+    nearExit ? "#ffd541" : "#58a6ff"
+  );
+}
+
 function drawFloorAndWalls() {
+  if (gameState.currentRoom === "courtyard") {
+    drawCourtyardRoom();
+    return;
+  }
+
   const b = gameState.roomBounds;
   const pillar = getShopPillarBounds();
 
@@ -489,26 +817,45 @@ function drawFloorAndWalls() {
   }
   ctx.restore();
 
-  // Draw walls cleanly for all 3 states (initial, 1:1 notched, and full 1:1 island)
+  // Draw top 2.5D pixel-art wall along the north edge of the main room
+  drawMainRoomNorthWall();
+
+  // Draw Courtyard gate on the north wall
+  drawCourtyardDoor();
+
+  // Draw left, bottom, and right borders (no horizontal border between floor and north wall)
+  const wallSize = getMainRoomWallSize();
+  const wallTopSY = Math.round(b.minY - wallSize.height - camera.y);
+
   ctx.strokeStyle = "#4a5162";
   ctx.lineWidth = 4;
 
   if (b.minX >= pillar.maxX) {
-    ctx.strokeRect(roomSX, roomSY, roomSW, roomSH);
+    ctx.beginPath();
+    ctx.moveTo(roomSX, wallTopSY);
+    ctx.lineTo(roomSX, roomSY + roomSH);
+    ctx.lineTo(roomSX + roomSW, roomSY + roomSH);
+    ctx.lineTo(roomSX + roomSW, wallTopSY);
+    ctx.stroke();
   } else if (b.minX >= pillar.minX) {
     ctx.beginPath();
-    ctx.moveTo(roomSX, roomSY);
-    ctx.lineTo(roomSX + roomSW, roomSY);
-    ctx.lineTo(roomSX + roomSW, roomSY + roomSH);
-    ctx.lineTo(roomSX, roomSY + roomSH);
-    ctx.lineTo(roomSX, Math.round(pillar.maxY - camera.y));
-    ctx.lineTo(Math.round(pillar.maxX - camera.x), Math.round(pillar.maxY - camera.y));
-    ctx.lineTo(Math.round(pillar.maxX - camera.x), Math.round(pillar.minY - camera.y));
+    ctx.moveTo(roomSX, wallTopSY);
     ctx.lineTo(roomSX, Math.round(pillar.minY - camera.y));
-    ctx.closePath();
+    ctx.lineTo(Math.round(pillar.maxX - camera.x), Math.round(pillar.minY - camera.y));
+    ctx.lineTo(Math.round(pillar.maxX - camera.x), Math.round(pillar.maxY - camera.y));
+    ctx.lineTo(roomSX, Math.round(pillar.maxY - camera.y));
+    ctx.lineTo(roomSX, roomSY + roomSH);
+    ctx.lineTo(roomSX + roomSW, roomSY + roomSH);
+    ctx.lineTo(roomSX + roomSW, wallTopSY);
     ctx.stroke();
   } else {
-    ctx.strokeRect(roomSX, roomSY, roomSW, roomSH);
+    ctx.beginPath();
+    ctx.moveTo(roomSX, wallTopSY);
+    ctx.lineTo(roomSX, roomSY + roomSH);
+    ctx.lineTo(roomSX + roomSW, roomSY + roomSH);
+    ctx.lineTo(roomSX + roomSW, wallTopSY);
+    ctx.stroke();
+
     ctx.strokeRect(
       Math.round(pillar.minX - camera.x),
       Math.round(pillar.minY - camera.y),
@@ -519,6 +866,8 @@ function drawFloorAndWalls() {
 }
 
 function drawGoldFields() {
+  if (gameState.currentRoom !== "mainHall") return;
+
   const fieldTopY = GAME_CONFIG.fieldMinY;
   const fieldHeight = GAME_CONFIG.fieldMaxY - GAME_CONFIG.fieldMinY;
   const screenTopY = Math.round(fieldTopY - camera.y);
@@ -570,6 +919,8 @@ function drawGoldFields() {
 }
 
 function drawShop() {
+  if (gameState.currentRoom !== "mainHall") return;
+
   const shopCfg = GAME_CONFIG.shop;
 
   if (assets.shop_maid.complete && assets.shop_maid.naturalWidth > 0) {
@@ -604,6 +955,8 @@ function drawShop() {
 }
 
 function drawBaseZones() {
+  if (gameState.currentRoom !== "mainHall") return;
+
   drawZoneBox(zones.sellArea, "rgba(46, 160, 67, 0.25)", "#56d364");
 
   const nearUpgrade = isPlayerInRect(zones.upgradeArea);
@@ -673,12 +1026,14 @@ function drawPlayer() {
   ctx.font = `bold 15px "${GAME_CONFIG.uiFontFamily}", monospace`;
   ctx.textAlign = "center";
 
-  if (gameState.cargo.length >= gameState.maxCapacity) {
-    ctx.fillStyle = "#ff7b7b";
-    ctx.fillText("FULL!", sx + player.width / 2, sy - 8);
-  } else if (getPlayerGoldField()) {
-    ctx.fillStyle = "#ffd541";
-    ctx.fillText(`[E] +${gameState.gatherPower}`, sx + player.width / 2, sy - 8);
+  if (gameState.currentRoom === "mainHall") {
+    if (gameState.cargo.length >= gameState.maxCapacity) {
+      ctx.fillStyle = "#ff7b7b";
+      ctx.fillText("FULL!", sx + player.width / 2, sy - 8);
+    } else if (getPlayerGoldField()) {
+      ctx.fillStyle = "#ffd541";
+      ctx.fillText(`[E] +${gameState.gatherPower}`, sx + player.width / 2, sy - 8);
+    }
   }
 }
 
@@ -748,12 +1103,3 @@ Object.entries(assets).forEach(([key, img]) => {
     checkAllAssetsDone();
   };
 });
-
-assets.floor.onload = onAssetLoad;
-assets.character.onload = onAssetLoad;
-assets.coin1.onload = onAssetLoad;
-assets.coin2.onload = onAssetLoad;
-assets.coin3.onload = onAssetLoad;
-assets.shop_maid.onload = onAssetLoad;
-assets.shop_table.onload = onAssetLoad;
-assets.wheelbarrow.onload = onAssetLoad;

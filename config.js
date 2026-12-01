@@ -7,6 +7,8 @@ const GAME_CONFIG = {
   baseTileSize: 16,           // Base tile size (px)
   uiFontFamily: "ThinSans",   // Font family used on Canvas
   cameraSmoothness: 8,        // Camera follow smoothness (higher = faster, lower = floatier)
+  mainRoomWallWidth: 64,      // Rendered width of mainroom_walls.png (16px * 4 = 64px)
+  mainRoomWallHeight: 128,    // Rendered height of mainroom_walls.png (32px * 4 = 128px)
 
   // Initial Playable Floor Bounds (Expands outward with Territory Expansion upgrade)
   initialBounds: {
@@ -52,6 +54,39 @@ const GAME_CONFIG = {
     wallWidth: 260,           // 1:1 width matching wall height (260px)
     wallMinY: -130,           // Top edge of the 1:1 shop wall
     wallMaxY: 130,            // Bottom edge of the 1:1 shop wall
+  },
+
+  // Courtyard Gate (North Wall Doorway)
+  courtyardGate: {
+    x: 180,                   // Door left X position on the north wall
+    offsetY: 16,              // Vertical offset downward so door sits flush on floor line
+    width: 128,               // Rendered width of door1.png / door1_open.png (32px * 4)
+    height: 128,              // Rendered height of door1.png / door1_open.png (32px * 4)
+    cost: 30000,              // Gold required to unlock the Courtyard gate
+    interactPaddingX: 20,     // Extra horizontal interaction reach in front of door
+    interactDepth: 110,       // Interaction zone depth on the floor in front of door
+    label: "COURTYARD GATE",
+  },
+
+  // Courtyard Room (Compact Outdoor Area Beyond the Gate)
+  courtyard: {
+    bounds: {
+      minX: 0,
+      maxX: 896,              // 14 tiles * 64px = 896px wide
+      minY: 0,
+      maxY: 640,              // 10 tiles * 64px = 640px tall
+    },
+    wallWidth: 64,            // Rendered width of courtyard_wall1..4.png (16px * 4 = 64px)
+    wallHeight: 192,          // Rendered height of courtyard_wall1..4.png (48px * 4 = 192px)
+    floor1Weight: 0.90,       // 90% courtyard_floor1, 10% courtyard_floor2
+    wall4Weight: 0.70,        // 70% courtyard_wall4, 10% each for wall1, wall2, wall3
+    exitZone: {
+      x: 368,                 // Centered along bottom edge (896/2 - 160/2)
+      y: 550,
+      width: 160,
+      height: 90,
+      label: "MAIN HALL [E]",
+    },
   },
 
   // Base Zones (Fixed World Coordinates & Sizes)
